@@ -1,29 +1,94 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Моё Mini App</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-</head>
-<body style="font-family: sans-serif; padding: 20px;">
-  <h1 id="greeting">Загрузка...</h1>
-  <button id="btn" style="padding: 15px; font-size: 16px; width: 100%;">
-    Нажми меня
-  </button>
+{ name: "Огненная винтовка", emoji: "🔥", rarity: "legendary", price: 600 },
+      { name: "Драконий нож", emoji: "🐉", rarity: "legendary", price: 800 }
+    ];
 
-  <script>
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+    const CASE_COST = 100;
+    let balance = 1000;
+    let spinning = false;
+    let lastWon = null;
 
-    const user = tg.initDataUnsafe.user;
-    document.getElementById("greeting").innerText =
-      user ? "Привет, " + user.first_name + "!" : "Привет, незнакомец!";
+    function updateBalance() {
+      document.getElementById("balance").innerText = balance;
+    }
 
-    document.getElementById("btn").onclick = function() {
-      tg.showAlert("Кнопка работает!");
-    };
+    function rollItem() {
+      const roll = Math.random() * 100;
+      if (roll < 60) return ITEMS[Math.floor(Math.random() * 3)];
+      if (roll < 85) return ITEMS[3 + Math.floor(Math.random() * 2)];
+      if (roll < 97) return ITEMS[5 + Math.floor(Math.random() * 2)];
+      return ITEMS[7 + Math.floor(Math.random() * 3)];
+    }
+
+    function generateStrip(winningItem) {
+      const strip = document.getElementById("strip");
+      strip.innerHTML = "";
+      const list = [];
+      for (let i = 0; i < 50; i++) list.push(ITEMS[Math.floor(Math.random() * ITEMS.length)]);
+      const winIdx = 25;
+      list[winIdx] = winningItem;
+
+      list.forEach(item => {
+        const div = document.createElement("div");
+        div.className = "item " + item.rarity;
+        div.innerHTML = `<div class="emoji">${item.emoji}</div><div>${item.name}</div>`;
+        strip.appendChild(div);
+      });
+
+      strip.style.transition = "none";
+      strip.style.transform = "translateX(0)";
+      return winIdx;
+    }
+
+    document.getElementById("openBtn").addEventListener("click", () => {
+      if (spinning) return;
+      if (balance < CASE_COST) {
+        tg.showAlert("Недостаточно монет!");
+        return;
+      }
+      balance -= CASE_COST;
+      updateBalance();
+
+      spinning = true;
+      document.getElementById("openBtn").disabled = true;
+      document.getElementById("result").classList.remove("show");
+
+      const winningItem = rollItem();
+      lastWon = winningItem;
+      const winIdx = generateStrip(winningItem);
+
+      setTimeout(() => {
+        const strip = document.getElementById("strip");
+        const itemWidth = 88;
+        const containerWidth = strip.parentElement.clientWidth;
+        const offset = winIdx * itemWidth + itemWidth / 2 - containerWidth / 2;
+        strip.style.transition = "transform 4s cubic-bezier(0.1,0.7,0.1,1)";
+        strip.style.transform = `translateX(-${offset}px)`;
+      }, 50);
+
+      setTimeout(() => {
+        spinning = false;
+        document.getElementById("openBtn").disabled = false;
+        const resultDiv = document.getElementById("result");
+        document.getElementById("resEmoji").innerText = winningItem.emoji;
+        document.getElementById("resName").innerText = winningItem.name;
+        document.getElementById("resRarity").innerText = winningItem.rarity;
+        document.getElementById("resRarity").style.color =
+          winningItem.rarity === "legendary" ? "#f59e0b" :
+          winningItem.rarity === "epic" ? "#a855f7" :
+          winningItem.rarity === "rare" ? "#3b82f6" : "#aaa";
+        document.getElementById("sellPrice").innerText = winningItem.price;
+        resultDiv.classList.add("show");
+      }, 4100);
+    });
+
+    document.getElementById("sellBtn").addEventListener("click", () => {
+      if (!lastWon) return;
+      balance += lastWon.price;
+      updateBalance();
+      tg.showAlert(`Продано: ${lastWon.name} за ${lastWon.price} монет`);
+      document.getElementById("result").classList.remove("show");
+      lastWon = null;
+    });
   </script>
 </body>
 </html>
