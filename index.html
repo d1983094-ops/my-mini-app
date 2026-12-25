@@ -1,13 +1,4 @@
-{ name: "Огненная винтовка", emoji: "🔥", rarity: "legendary", price: 600 },
-      { name: "Драконий нож", emoji: "🐉", rarity: "legendary", price: 800 }
-    ];
-
-    const CASE_COST = 100;
-    let balance = 1000;
-    let spinning = false;
-    let lastWon = null;
-
-    function updateBalance() {
+function updateBalance() {
       document.getElementById("balance").innerText = balance;
     }
 
@@ -41,10 +32,7 @@
 
     document.getElementById("openBtn").addEventListener("click", () => {
       if (spinning) return;
-      if (balance < CASE_COST) {
-        tg.showAlert("Недостаточно монет!");
-        return;
-      }
+      if (balance < CASE_COST) { tg.showAlert("Недостаточно монет!"); return; }
       balance -= CASE_COST;
       updateBalance();
 
