@@ -1,82 +1,103 @@
-function updateBalance() {
-      document.getElementById("balance").innerText = balance;
+const players=parseInt(document.getElementById("playerCount").value,10);
+      const casesPer=parseInt(document.getElementById("casesPerPlayer").value,10);
+      const cost=casesPer*100;
+      if(balance<cost){
+        if(tg) tg.showAlert("Недостаточно монет для батла!"); else alert("Недостаточно монет!");
+        return;
+      }
+      balance-=cost; updateBalance(); saveBalance();
+
+      const arena=document.getElementById("battleArena");
+      arena.innerHTML="";
+      document.getElementById("battleResult").classList.add("hidden");
+
+      const totals=[];
+      for(let p=0;p<players;p++){
+        totals.push(0);
+        const row=document.createElement("div");
+        row.className="player-row";
+        row.id="player-"+p;
+        row.innerHTML=`<div class="player-head"><span>Игрок ${p+1}</span><span class="total">Сумма: 0</span></div><div class="player-items"></div>`;
+        arena.appendChild(row);
+      }
+
+      for(let round=0;round<casesPer;round++){
+        for(let p=0;p<players;p++){
+          const item=rollItem();
+          totals[p]+=item.price;
+          const row=document.getElementById("player-"+p);
+          const itemsBox=row.querySelector(".player-items");
+          const div=document.createElement("div");
+          div.className="item "+item.rarity;
+          div.innerHTML=itemImg(item);
+          itemsBox.appendChild(div);
+          row.querySelector(".total").innerText=`Сумма: ${totals[p]}`;
+        }
+      }
+
+      const max=Math.max(...totals);
+      const winners=totals.map((t,i)=>t===max?i:-1).filter(i=>i>=0);
+      winners.forEach(w=>document.getElementById("player-"+w).classList.add("winner"));
+
+      const res=document.getElementById("battleResult");
+      res.classList.remove("hidden");
+      res.innerText=winners.length===1
+        ? `🏆 Победитель: Игрок ${winners[0]+1} (${max} монет)`
+        : `🤝 Ничья: игроки ${winners.map(w=>w+1).join(", ")} (${max} монет)`;
+      playWin("legendary");
+      launchConfetti();
+    });
+
+    // ---- Конфетти ----
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    let confetti = [];
+    function resizeCanvas(){
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti(){
+      const colors = ["#00e5ff","#ff8a00","#f5c542","#2ecc71","#a855f7","#ff4d4d"];
+      for (let i=0;i<120;i++){
+        confetti.push({
+          x: canvas.width/2,
+          y: canvas.height/2,
+          vx: (Math.random()-0.5)*14,
+          vy: (Math.random()-0.8)*14,
+          size: 4 + Math.random()*6,
+          color: colors[Math.floor(Math.random()*colors.length)],
+          life: 60 + Math.random()*40,
+          rot: Math.random()*Math.PI*2,
+          vr: (Math.random()-0.5)*0.3
+        });
+      }
     }
 
-    function rollItem() {
-      const roll = Math.random() * 100;
-      if (roll < 60) return ITEMS[Math.floor(Math.random() * 3)];
-      if (roll < 85) return ITEMS[3 + Math.floor(Math.random() * 2)];
-      if (roll < 97) return ITEMS[5 + Math.floor(Math.random() * 2)];
-      return ITEMS[7 + Math.floor(Math.random() * 3)];
-    }
-
-    function generateStrip(winningItem) {
-      const strip = document.getElementById("strip");
-      strip.innerHTML = "";
-      const list = [];
-      for (let i = 0; i < 50; i++) list.push(ITEMS[Math.floor(Math.random() * ITEMS.length)]);
-      const winIdx = 25;
-      list[winIdx] = winningItem;
-
-      list.forEach(item => {
-        const div = document.createElement("div");
-        div.className = "item " + item.rarity;
-        div.innerHTML = `<div class="emoji">${item.emoji}</div><div>${item.name}</div>`;
-        strip.appendChild(div);
+    function animateConfetti(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      confetti.forEach(c=>{
+        c.x += c.vx;
+        c.y += c.vy;
+        c.vy += 0.35;
+        c.life--;
+        c.rot += c.vr;
+        ctx.save();
+        ctx.translate(c.x,c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.color;
+        ctx.fillRect(-c.size/2,-c.size/2,c.size,c.size*0.6);
+        ctx.restore();
       });
-
-      strip.style.transition = "none";
-      strip.style.transform = "translateX(0)";
-      return winIdx;
+      confetti = confetti.filter(c=>c.life>0 && c.y<canvas.height+50);
+      requestAnimationFrame(animateConfetti);
     }
+    animateConfetti();
 
-    document.getElementById("openBtn").addEventListener("click", () => {
-      if (spinning) return;
-      if (balance < CASE_COST) { tg.showAlert("Недостаточно монет!"); return; }
-      balance -= CASE_COST;
-      updateBalance();
-
-      spinning = true;
-      document.getElementById("openBtn").disabled = true;
-      document.getElementById("result").classList.remove("show");
-
-      const winningItem = rollItem();
-      lastWon = winningItem;
-      const winIdx = generateStrip(winningItem);
-
-      setTimeout(() => {
-        const strip = document.getElementById("strip");
-        const itemWidth = 88;
-        const containerWidth = strip.parentElement.clientWidth;
-        const offset = winIdx * itemWidth + itemWidth / 2 - containerWidth / 2;
-        strip.style.transition = "transform 4s cubic-bezier(0.1,0.7,0.1,1)";
-        strip.style.transform = `translateX(-${offset}px)`;
-      }, 50);
-
-      setTimeout(() => {
-        spinning = false;
-        document.getElementById("openBtn").disabled = false;
-        const resultDiv = document.getElementById("result");
-        document.getElementById("resEmoji").innerText = winningItem.emoji;
-        document.getElementById("resName").innerText = winningItem.name;
-        document.getElementById("resRarity").innerText = winningItem.rarity;
-        document.getElementById("resRarity").style.color =
-          winningItem.rarity === "legendary" ? "#f59e0b" :
-          winningItem.rarity === "epic" ? "#a855f7" :
-          winningItem.rarity === "rare" ? "#3b82f6" : "#aaa";
-        document.getElementById("sellPrice").innerText = winningItem.price;
-        resultDiv.classList.add("show");
-      }, 4100);
-    });
-
-    document.getElementById("sellBtn").addEventListener("click", () => {
-      if (!lastWon) return;
-      balance += lastWon.price;
-      updateBalance();
-      tg.showAlert(`Продано: ${lastWon.name} за ${lastWon.price} монет`);
-      document.getElementById("result").classList.remove("show");
-      lastWon = null;
-    });
+    loadBalance();
+    renderCases();
   </script>
 </body>
 </html>
